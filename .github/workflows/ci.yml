@@ -31,6 +31,15 @@ jobs:
       - name: Tests
         run: python -m unittest -v
 
+      # SAST (ADR-0074): Semgrep on the diff, pinned; a high finding (ERROR) fails this job, which main requires (standards/cicd.md).
+      # The pipeline step is in the same job as the tests, because that job is the required check on main.
+      - name: SAST (Semgrep on the diff; fails on a high finding)
+        run: |
+          pip install -q "semgrep==1.185.0"
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          [ "$BASE" = "0000000000000000000000000000000000000000" ] && BASE=""
+          semgrep scan --error --severity ERROR --metrics=off --quiet ${BASE:+--baseline-commit "$BASE"}             --config p/python --config p/dockerfile --config p/github-actions --config p/secrets --config p/owasp-top-ten .
+
       - name: Secrets scan (gitleaks CLI, free for organisations)
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --redact --no-banner
 
