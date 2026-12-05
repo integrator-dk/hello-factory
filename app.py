@@ -9,41 +9,51 @@ import json
 import os
 import socket
 from datetime import datetime, timezone
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = os.getenv("APP_VERSION", "dev")
+STATIC = Path(__file__).resolve().parent / "static"
+TYPES = {".css": "text/css; charset=utf-8", ".woff2": "font/woff2"}
 STARTED = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 PAGE = """<!doctype html><html lang="da"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>hello-factory</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600&family=Open+Sans&display=swap" rel="stylesheet">
-<style>body{{margin:0;font-family:'Open Sans',sans-serif;background:#F4F6F9;color:#1F2A47}}
-header{{background:#1F2A47;color:#fff;padding:14px 24px;font-family:Barlow,sans-serif;font-size:18px}}
-main{{max-width:640px;margin:40px auto;background:#fff;border:1px solid #E2E6EE;border-top:4px solid #007F83;border-radius:10px;padding:24px}}
-h1{{font-family:Barlow,sans-serif;margin:0 0 8px}} .tagline{{margin:0 0 16px;color:#007F83;font-size:14px}} .v{{color:#E6007E;font-weight:600}} dt{{color:#66708A}} dd{{margin:0 0 8px;font-weight:600}}
-footer{{max-width:640px;margin:0 auto 40px;text-align:center;font-size:13px;color:#66708A}} footer a{{color:#007F83}}</style>
+<link href="/static/style.css" rel="stylesheet">
 </head><body><header>Integrator <strong>hello-factory</strong></header><main>
 <h1>Hej{name} 👋</h1>
 <p class="tagline">Built and run by Integrator Software Factory</p><p>Denne løsning (blå/grøn-testet) kører på en Docker-host, som Integrator Software Factory administrerer.</p>
-<dl><dt>Version</dt><dd class="v">{version}</dd><dt>Container</dt><dd>{host}</dd><dt>Startet</dt><dd>{started}</dd></dl>
+<dl><dt>Container</dt><dd>{host}</dd><dt>Startet</dt><dd>{started}</dd></dl>
 </main><footer><a href="/healthz">Health</a></footer></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.path == "/healthz":
-            self._send(200, "application/json", json.dumps({"status": "ok", "version": VERSION}))
+            self._send(200, "application/json", json.dumps({"status": "ok"}))
+            return
+        if self.path.startswith("/static/"):
+            self._static(self.path[len("/static/"):].split("?")[0])
             return
         email = self.headers.get("X-Auth-Request-Email", "")
         name = f", {html.escape(email.split('@')[0].split('.')[0].title())}" if email else ""
         self._send(200, "text/html; charset=utf-8",
-                   PAGE.format(name=name, version=html.escape(VERSION), host=socket.gethostname(), started=STARTED))
+                   PAGE.format(name=name, host=socket.gethostname(), started=STARTED))
 
-    def _send(self, status, ctype, body):
-        data = body.encode()
+    def _static(self, rel):
+        """Serve a file below static/ (CSS and self-hosted fonts); anything else is a 404."""
+        path = (STATIC / rel).resolve()
+        if STATIC not in path.parents or path.suffix not in TYPES or not path.is_file():
+            self._send(404, "text/plain; charset=utf-8", "not found")
+            return
+        self._send(200, TYPES[path.suffix], path.read_bytes(), cache="public, max-age=86400")
+
+    def _send(self, status, ctype, body, cache=None):
+        data = body if isinstance(body, bytes) else body.encode()
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        if cache:
+            self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(data)
 
