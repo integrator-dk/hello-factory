@@ -19,12 +19,15 @@ RUN min=3.5.10-1~deb13u1; \
       echo "$p $v ok"; \
     done
 ARG VERSION=dev
+LABEL org.opencontainers.image.version=$VERSION
 LABEL org.opencontainers.image.source=https://github.com/integrator-dk/hello-factory
 # PREFECT_HOME must be writable for the non-root user that runs jobs (standards/jobs).
-ENV APP_VERSION=$VERSION PYTHONUNBUFFERED=1 PREFECT_HOME=/tmp/prefect
+ENV PYTHONUNBUFFERED=1 PREFECT_HOME=/tmp/prefect
 WORKDIR /app
-RUN pip install --no-cache-dir "prefect==3.9.5"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY static/ static/
 COPY flows/ flows/
 USER 10001
 EXPOSE 8080

@@ -1,6 +1,7 @@
 import json
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 from http.server import ThreadingHTTPServer
@@ -91,10 +92,31 @@ class AppTest(unittest.TestCase):
         self.assertEqual((parser.tag, parser.cls, parser.text),
                          ("p", "tagline", "Built and run by Integrator Software Factory"))
 
-    def test_healthz_body_unchanged(self):
+    def test_healthz_does_not_disclose_the_version(self):
         with urllib.request.urlopen(f"{self.base}/healthz") as r:
             self.assertEqual(r.headers["Content-Type"], "application/json")
-            self.assertEqual(json.loads(r.read()), {"status": "ok", "version": app.VERSION})
+            self.assertEqual(json.loads(r.read()), {"status": "ok"})
+
+    def test_page_does_not_show_the_version(self):
+        with urllib.request.urlopen(self.base + "/") as r:
+            self.assertNotIn("Version", r.read().decode())
+
+    def test_page_works_under_a_strict_csp(self):
+        """No inline script or style and no external origin: script-src/style-src 'self' must hold."""
+        with urllib.request.urlopen(self.base + "/") as r:
+            body = r.read().decode()
+        for needle in ("<script", "<style", "style=", "onclick=", "http://", "https://"):
+            self.assertNotIn(needle, body)
+
+    def test_static_serves_css_and_fonts_only(self):
+        with urllib.request.urlopen(self.base + "/static/style.css") as r:
+            self.assertEqual(r.headers["Content-Type"], "text/css; charset=utf-8")
+        with urllib.request.urlopen(self.base + "/static/fonts/barlow-latin-600-normal.woff2") as r:
+            self.assertEqual(r.headers["Content-Type"], "font/woff2")
+        for path in ("/static/../app.py", "/static/%2e%2e/app.py", "/static/missing.css", "/static/fonts"):
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(self.base + path)
+            self.assertEqual(cm.exception.code, 404)
 
     def test_page_footer_links_to_health_check(self):
         with urllib.request.urlopen(self.base + "/") as r:

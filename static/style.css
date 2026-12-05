@@ -1,0 +1,12 @@
+@font-face{font-family:Barlow;font-weight:600;font-style:normal;font-display:swap;src:url(/static/fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:'Open Sans';font-weight:400;font-style:normal;font-display:swap;src:url(/static/fonts/open-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:'Open Sans';font-weight:600;font-style:normal;font-display:swap;src:url(/static/fonts/open-sans-latin-600-normal.woff2) format("woff2")}
+body{margin:0;font-family:'Open Sans',sans-serif;background:#F4F6F9;color:#1F2A47}
+header{background:#1F2A47;color:#fff;padding:14px 24px;font-family:Barlow,sans-serif;font-size:18px}
+main{max-width:640px;margin:40px auto;background:#fff;border:1px solid #E2E6EE;border-top:4px solid #007F83;border-radius:10px;padding:24px}
+h1{font-family:Barlow,sans-serif;margin:0 0 8px}
+.tagline{margin:0 0 16px;color:#007F83;font-size:14px}
+dt{color:#66708A}
+dd{margin:0 0 8px;font-weight:600}
+footer{max-width:640px;margin:0 auto 40px;text-align:center;font-size:13px;color:#66708A}
+footer a{color:#007F83}
