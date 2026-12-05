@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 # Pull in Debian security fixes newer than the base image (Factory image scan, standards/security).
 # ISF-143: upgrade the OpenSSL packages explicitly, so the fix doesn't depend only on the general upgrade.
 RUN apt-get update \
