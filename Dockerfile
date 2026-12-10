@@ -1,4 +1,6 @@
 FROM python:3.12-slim
+# apt must never prompt during the build. ARG, not ENV: it applies to the build only and doesn't reach the runtime.
+ARG DEBIAN_FRONTEND=noninteractive
 # Pull in Debian security fixes newer than the base image (Factory image scan, standards/security).
 # Upgrade the packages with known fixes explicitly, so a fix doesn't depend only on the general upgrade:
 # ISF-143 OpenSSL (libssl3t64, openssl, openssl-provider-legacy), ISF-523 glibc (libc6, libc-bin).
