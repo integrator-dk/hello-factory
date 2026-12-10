@@ -1,3 +1,6 @@
+# The base tag is deliberately unchanged for ISF-523: when it was fixed (2026-12-10), the newest python:3.12-slim
+# (sha256:5b5fe805...) still shipped glibc 2.41-12+deb13u5, so no patched base image existed to move to. The fix comes
+# from trixie-security below, and the version check fails the build if it is ever missing. Base bumps come from Dependabot.
 FROM python:3.12-slim
 # apt must never prompt during the build. ARG, not ENV: it applies to the build only and doesn't reach the runtime.
 ARG DEBIAN_FRONTEND=noninteractive
