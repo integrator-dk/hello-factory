@@ -1,10 +1,14 @@
 import json
+import re
+import shutil
+import subprocess
 import threading
 import unittest
 import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import app
 
@@ -123,6 +127,58 @@ class AppTest(unittest.TestCase):
             parser = FooterLinks()
             parser.feed(r.read().decode())
         self.assertIn(("/healthz", "Health"), parser.links)
+
+
+class DockerfileSecurityFixTest(unittest.TestCase):
+    """The Dockerfile must keep upgrading, and checking, the packages with known security fixes.
+
+    The check itself runs in the image build (CI's "Build image and smoke test"). This test makes sure the check
+    can't be dropped or weakened without CI failing, for example when a base image bump is rebased onto it.
+    """
+
+    # Package -> lowest version with the fix. ISF-143 OpenSSL, ISF-523 glibc.
+    REQUIRED = {
+        "libssl3t64": "3.5.10-1~deb13u1",
+        "openssl": "3.5.10-1~deb13u1",
+        "openssl-provider-legacy": "3.5.10-1~deb13u1",
+        "libc6": "2.41-12+deb13u6",
+        "libc-bin": "2.41-12+deb13u6",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        # Join continuation lines so each instruction is one line.
+        text = (Path(__file__).parent / "Dockerfile").read_text()
+        cls.instructions = re.sub(r"\\\n", " ", text).splitlines()
+
+    def _run_with(self, needle):
+        matches = [i for i in self.instructions if i.startswith("RUN ") and needle in i]
+        self.assertEqual(len(matches), 1, f"expected one RUN with {needle!r}")
+        return matches[0]
+
+    def test_packages_with_fixes_are_upgraded_explicitly(self):
+        run = self._run_with("--only-upgrade")
+        self.assertIn("apt-get update", run)
+        upgraded = run.split("--only-upgrade", 1)[1].split()
+        for package in self.REQUIRED:
+            self.assertIn(package, upgraded)
+
+    def test_build_fails_when_a_package_is_older_than_its_fix(self):
+        run = self._run_with("for req in")
+        self.assertIn('dpkg --compare-versions "$v" ge "$min"', run)
+        self.assertRegex(run, r"older than \$min\" >&2; exit 1; \}")
+        self.assertRegex(run, r"is not installed; expected >= \$min\" >&2; exit 1 ;;")
+        self.assertTrue(run.rstrip().endswith("done"), "the version check loop must be complete")
+
+    @unittest.skipUnless(shutil.which("dpkg"), "dpkg compares Debian versions")
+    def test_guard_requires_at_least_the_fixed_versions(self):
+        run = self._run_with("for req in")
+        listed = run.split("for req in", 1)[1].split("; do", 1)[0].split()
+        guard = dict(entry.split("=", 1) for entry in listed)
+        for package, fixed in self.REQUIRED.items():
+            self.assertIn(package, guard)
+            ok = subprocess.run(["dpkg", "--compare-versions", guard[package], "ge", fixed], check=False)
+            self.assertEqual(ok.returncode, 0, f"{package}: guard minimum {guard[package]} is below the fix {fixed}")
 
 
 if __name__ == "__main__":
